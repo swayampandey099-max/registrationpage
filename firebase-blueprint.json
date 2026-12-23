@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "Registration": {
+      "title": "Registration",
+      "description": "Attendee registration record, invoice details, payment confirmation, unique 4-digit entry code, and immutable admin entry approval for GVS Unofficial Farewell 2027.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the registering attendee.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Full official name of the attendee.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Official email address for pass and invoice delivery.",
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "description": "10-digit Indian mobile number.",
+          "pattern": "^[6-9][0-9]{9}$",
+          "maxLength": 10
+        },
+        "batch": {
+          "type": "string",
+          "description": "Class and section of the student (e.g., XII-A).",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "rollNumber": {
+          "type": "string",
+          "description": "Student roll number or ID.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "dietary": {
+          "type": "string",
+          "description": "Meal preference for the gala dinner.",
+          "enum": ["Veg", "Non-Veg"]
+        },
+        "emergencyContactName": {
+          "type": "string",
+          "description": "Emergency guardian or family contact name.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "emergencyContactPhone": {
+          "type": "string",
+          "description": "10-digit emergency contact mobile number.",
+          "pattern": "^[6-9][0-9]{9}$",
+          "maxLength": 10
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "description": "Official invoice reference number.",
+          "pattern": "^GVS-2027-[0-9]{4}$",
+          "maxLength": 16
+        },
+        "amount": {
+          "type": "number",
+          "description": "Exact pass amount in INR (1299)."
+        },
+        "taxDeduction": {
+          "type": "number",
+          "description": "Gateway tax deduction in INR (always 0)."
+        },
+        "uniqueCode": {
+          "type": "string",
+          "description": "Unique 4-digit entry verification code.",
+          "pattern": "^[0-9]{4}$",
+          "maxLength": 4
+        },
+        "paymentStatus": {
+          "type": "string",
+          "description": "Current payment state.",
+          "enum": ["pending", "paid"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Selected payment channel.",
+          "enum": ["none", "upi_qr", "upi_redirect", "gateway"]
+        },
+        "utrReference": {
+          "type": "string",
+          "description": "UPI UTR or gateway transaction reference submitted by attendee.",
+          "maxLength": 48
+        },
+        "entryApproved": {
+          "type": "boolean",
+          "description": "Once set to true by an admin, permanently immutable by everyone including admins."
+        },
+        "approvedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who approved entry.",
+          "maxLength": 128
+        },
+        "approvedByEmail": {
+          "type": "string",
+          "description": "Email of the admin who approved entry.",
+          "maxLength": 120
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when entry was permanently approved."
+        },
+        "emailDispatchStatus": {
+          "type": "string",
+          "description": "Email confirmation delivery state.",
+          "enum": ["pending", "sent", "manual_receipt"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last updated timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "fullName",
+        "email",
+        "phone",
+        "emergencyContactName",
+        "emergencyContactPhone",
+        "invoiceNumber",
+        "amount",
+        "taxDeduction",
+        "uniqueCode",
+        "paymentStatus",
+        "paymentMethod",
+        "utrReference",
+        "entryApproved",
+        "emailDispatchStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EntryCode": {
+      "title": "EntryCode",
+      "description": "Atomic uniqueness reservation mapping a 4-digit entry code to its registration document ID.",
+      "type": "object",
+      "properties": {
+        "registrationId": {
+          "type": "string",
+          "description": "ID of the owning Registration document.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the attendee who reserved this code.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["registrationId", "ownerUid", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized event administrator document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/registrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/Registration" },
+      "description": "Stores attendee registrations, invoices, payment confirmation, unique 4-digit entry codes, and permanently locked entry approval status."
+    },
+    "/codes/{code}": {
+      "schema": { "$ref": "#/entities/EntryCode" },
+      "description": "Maps unique 4-digit numeric codes (1000-9999) atomically to registration IDs to prevent duplicate codes."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Allowlist of authorized admin user UIDs alongside the verified bootstrapped admin email."
+    }
+  }
+}

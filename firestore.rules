@@ -1,0 +1,335 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Global Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string
+        && code.size() == 4
+        && code.matches('^[0-9]{4}$');
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'forgiveme0999@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 120
+        && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidPhone(phone) {
+      return phone is string
+        && phone.size() == 10
+        && phone.matches('^[6-9][0-9]{9}$');
+    }
+
+    function isValidApprovalFields(data) {
+      return (
+        data.entryApproved == false
+        && !('approvedByUid' in data)
+        && !('approvedByEmail' in data)
+        && !('approvedAt' in data)
+      ) || (
+        data.entryApproved == true
+        && (!('approvedByUid' in data) || isValidId(data.approvedByUid))
+        && 'approvedByEmail' in data && isValidEmail(data.approvedByEmail)
+        && 'approvedAt' in data && data.approvedAt is timestamp
+      );
+    }
+
+    function isValidRegistrationBase(data) {
+      return data.ownerUid is string
+        && isValidId(data.ownerUid)
+        && data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 80
+        && isValidEmail(data.email)
+        && isValidPhone(data.phone)
+        && (!('batch' in data) || (data.batch is string && data.batch.size() >= 1 && data.batch.size() <= 24))
+        && (!('rollNumber' in data) || (data.rollNumber is string && data.rollNumber.size() >= 1 && data.rollNumber.size() <= 24))
+        && (!('dietary' in data) || data.dietary in ['Veg', 'Non-Veg'])
+        && data.emergencyContactName is string
+        && data.emergencyContactName.size() >= 2
+        && data.emergencyContactName.size() <= 80
+        && isValidPhone(data.emergencyContactPhone)
+        && data.invoiceNumber is string
+        && data.invoiceNumber.size() == 13
+        && data.invoiceNumber.matches('^GVS-2027-[0-9]{4}$')
+        && data.amount is number
+        && data.amount == 1299
+        && data.taxDeduction is number
+        && data.taxDeduction == 0
+        && isValidCode(data.uniqueCode)
+        && data.paymentStatus in ['pending', 'paid']
+        && data.paymentMethod in ['none', 'upi_qr', 'upi_redirect', 'gateway']
+        && data.utrReference is string
+        && data.utrReference.size() <= 48
+        && data.entryApproved is bool
+        && isValidApprovalFields(data)
+        && data.emailDispatchStatus in ['pending', 'sent', 'manual_receipt']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRegistrationCreate(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'fullName',
+          'email',
+          'phone',
+          'emergencyContactName',
+          'emergencyContactPhone',
+          'invoiceNumber',
+          'amount',
+          'taxDeduction',
+          'uniqueCode',
+          'paymentStatus',
+          'paymentMethod',
+          'utrReference',
+          'entryApproved',
+          'emailDispatchStatus',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'fullName',
+          'email',
+          'phone',
+          'emergencyContactName',
+          'emergencyContactPhone',
+          'invoiceNumber',
+          'amount',
+          'taxDeduction',
+          'uniqueCode',
+          'paymentStatus',
+          'paymentMethod',
+          'utrReference',
+          'entryApproved',
+          'emailDispatchStatus',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidRegistrationBase(data)
+        && data.paymentStatus == 'pending'
+        && data.paymentMethod == 'none'
+        && data.utrReference == ''
+        && data.entryApproved == false
+        && data.emailDispatchStatus == 'pending'
+        && data.invoiceNumber == ('GVS-2027-' + data.uniqueCode)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRegistrationUpdate(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'fullName',
+          'email',
+          'phone',
+          'emergencyContactName',
+          'emergencyContactPhone',
+          'invoiceNumber',
+          'amount',
+          'taxDeduction',
+          'uniqueCode',
+          'paymentStatus',
+          'paymentMethod',
+          'utrReference',
+          'entryApproved',
+          'emailDispatchStatus',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'fullName',
+          'email',
+          'phone',
+          'batch',
+          'rollNumber',
+          'dietary',
+          'emergencyContactName',
+          'emergencyContactPhone',
+          'invoiceNumber',
+          'amount',
+          'taxDeduction',
+          'uniqueCode',
+          'paymentStatus',
+          'paymentMethod',
+          'utrReference',
+          'entryApproved',
+          'approvedByUid',
+          'approvedByEmail',
+          'approvedAt',
+          'emailDispatchStatus',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidRegistrationBase(data)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidEntryCode(data) {
+      return data.keys().hasAll(['registrationId', 'ownerUid', 'createdAt'])
+        && data.keys().hasOnly(['registrationId', 'ownerUid', 'createdAt'])
+        && data.registrationId is string
+        && isValidId(data.registrationId)
+        && data.ownerUid is string
+        && isValidId(data.ownerUid)
+        && data.createdAt == request.time;
+    }
+
+    function isValidAdminDoc(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && isValidEmail(data.email)
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // /registrations/{registrationId}
+    // -------------------------------------------------------------------------
+    match /registrations/{registrationId} {
+      // Exact document lookup by ID (list queries remain strictly restricted)
+      allow get: if isValidId(registrationId);
+
+      // List queries strictly scoped to owner or verified admin
+      allow list: if isVerified() && (
+        existing().ownerUid == request.auth.uid
+        || isAdmin()
+      );
+
+      allow create: if isValidId(registrationId)
+        && isValidRegistrationCreate(incoming())
+        && existsAfter(/databases/$(database)/documents/codes/$(incoming().uniqueCode))
+        && getAfter(/databases/$(database)/documents/codes/$(incoming().uniqueCode)).data.registrationId == registrationId;
+
+      allow update: if isValidId(registrationId)
+        && isValidRegistrationUpdate(incoming())
+        && existing().entryApproved == false
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().uniqueCode == existing().uniqueCode
+        && incoming().invoiceNumber == existing().invoiceNumber
+        && incoming().amount == existing().amount
+        && incoming().taxDeduction == existing().taxDeduction
+        && (
+          // Action 1: Payment confirmation (UTR / transaction reference)
+          (
+            existing().paymentStatus == 'pending'
+            && incoming().paymentStatus == 'paid'
+            && incoming().paymentMethod in ['upi_qr', 'upi_redirect', 'gateway']
+            && incoming().utrReference.size() >= 4
+            && incoming().entryApproved == false
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentStatus',
+              'paymentMethod',
+              'utrReference',
+              'updatedAt'
+            ])
+          )
+          // Action 2: Update email dispatch status after payment
+          || (
+            existing().paymentStatus == 'paid'
+            && incoming().emailDispatchStatus in ['sent', 'manual_receipt']
+            && incoming().entryApproved == false
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'emailDispatchStatus',
+              'updatedAt'
+            ])
+          )
+          // Action 3: Permanent ONE-WAY entry approval (false -> true; never reversible by anyone)
+          || (
+            existing().paymentStatus == 'paid'
+            && incoming().entryApproved == true
+            && incoming().approvedByEmail is string
+            && incoming().approvedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'entryApproved',
+              'approvedByUid',
+              'approvedByEmail',
+              'approvedAt',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /codes/{code} — Atomic 4-digit uniqueness reservation
+    // -------------------------------------------------------------------------
+    match /codes/{code} {
+      // Exact 4-digit code lookup (list remains restricted to verified admin)
+      allow get: if isValidCode(code);
+
+      allow list: if isAdmin();
+
+      allow create: if isValidCode(code)
+        && isValidEntryCode(incoming())
+        && !exists(/databases/$(database)/documents/codes/$(code))
+        && existsAfter(/databases/$(database)/documents/registrations/$(incoming().registrationId))
+        && getAfter(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.uniqueCode == code
+        && getAfter(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.ownerUid == incoming().ownerUid;
+
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /admins/{adminUid}
+    // -------------------------------------------------------------------------
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (
+        adminUid == request.auth.uid
+        || isAdmin()
+      );
+
+      allow list: if isAdmin();
+
+      allow create, update: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminDoc(incoming());
+
+      allow delete: if false;
+    }
+  }
+}

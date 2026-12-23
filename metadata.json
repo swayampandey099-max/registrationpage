@@ -1,0 +1,6 @@
+{
+  "name": "UNOFF FAREWELL REGISTRATION 2027 GVS",
+  "description": "Official multipage registration, ₹1,299 invoice checkout, digital pass confirmation, and immutable admin entry verification portal for GVS Unofficial Farewell 2027 at Vijay Vilas, Rewa.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
