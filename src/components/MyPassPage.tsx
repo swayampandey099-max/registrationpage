@@ -76,12 +76,12 @@ export function MyPassPage({
   }
 
   return (
-    <main className="max-w-3xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-20 space-y-8">
+    <main className="max-w-3xl mx-auto safe-px pt-7 sm:pt-14 pb-16 sm:pb-20 space-y-6 sm:space-y-8">
       <div>
         <p className="text-xs font-medium text-[#6E6E73]">
           {EVENT_DETAILS.emailTitle} · {EVENT_DETAILS.dateShort}
         </p>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
+        <h1 className="mt-2 font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
           My Pass & Invoices
         </h1>
       </div>
@@ -89,7 +89,7 @@ export function MyPassPage({
       {/* Direct 4-digit code finder (no sign-in needed) */}
       <form
         onSubmit={handleFindByCode}
-        className="glass-card rounded-[24px] p-6 space-y-3"
+        className="glass-card rounded-[24px] p-5 sm:p-6 space-y-3"
       >
         <label htmlFor="myPassCode" className="block text-xs font-semibold text-[#1D1D1F]">
           Find Pass by 4-Digit Code
@@ -114,7 +114,7 @@ export function MyPassPage({
           <button
             type="submit"
             disabled={searching}
-            className="clay-btn px-6 py-3 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+            className="clay-btn w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
           >
             {searching ? 'Checking…' : 'Find Pass'}
           </button>
@@ -181,9 +181,9 @@ export function MyPassPage({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-5 shrink-0">
+                <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-5 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-black/[0.06]">
                   {rec.paymentStatus === 'paid' && (
-                    <div className="text-right">
+                    <div className="sm:text-right">
                       <p className="text-[11px] font-medium text-[#6E6E73]">Entry Code</p>
                       <p className="font-mono tabular-nums text-2xl font-bold tracking-[0.16em] text-[#1D1D1F]">
                         {rec.uniqueCode}
@@ -196,7 +196,7 @@ export function MyPassPage({
                     onClick={() => onSelectRegistration(rec)}
                     className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#1D1D1F] text-white text-xs font-semibold hover:bg-black/85 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <span>{rec.paymentStatus === 'paid' ? 'Open Pass' : 'Pay ₹1,299'}</span>
+                    <span>{rec.paymentStatus === 'paid' ? 'Open Pass' : 'Pay ₹1'}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>

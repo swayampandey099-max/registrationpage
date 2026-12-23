@@ -19,7 +19,7 @@ export const VALIDATION = {
   utrMax: 48,
   codeRegex: /^[0-9]{4}$/,
   invoiceRegex: /^GVS-2027-[0-9]{4}$/,
-  passAmountInr: 1299,
+  passAmountInr: 1,
   taxDeductionInr: 0,
 } as const;
 
@@ -32,7 +32,7 @@ export const EVENT_DETAILS = {
   timeDisplay: '6:00 PM – 11:00 PM',
   venue: 'Vijay Vilas, Rewa',
   dressCode: 'Formal Black & Gold',
-  passAmountInr: 1299,
+  passAmountInr: 1,
   taxDeductionInr: 0,
 } as const;
 

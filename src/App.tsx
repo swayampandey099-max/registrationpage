@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleProvider } from './lib/firebase';
+import { clearCachedGmailToken, isCurrentlySigningInForGmail } from './lib/gmail';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { TopBar } from './components/TopBar';
 import { OverviewPage } from './components/OverviewPage';
@@ -35,6 +36,9 @@ export default function App() {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (!currentUser && !isCurrentlySigningInForGmail()) {
+        clearCachedGmailToken();
+      }
       setUser(currentUser);
       setAuthReady(true);
     });
@@ -66,6 +70,7 @@ export default function App() {
 
   async function handleSignOut(): Promise<void> {
     await signOut(auth);
+    clearCachedGmailToken();
     setUser(null);
     setActiveRecord(null);
   }
@@ -77,7 +82,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen flex flex-col bg-[#F5F5F7] text-[#1D1D1F]">
+      <div className="min-h-dvh flex flex-col bg-[#F5F5F7] text-[#1D1D1F]">
         <TopBar
           currentPage={page}
           onNavigate={navigate}
@@ -151,7 +156,7 @@ export default function App() {
         </div>
 
         <footer className="border-t border-black/[0.06] bg-[#F5F5F7]">
-          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-7 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6E6E73]">
+          <div className="max-w-6xl mx-auto safe-px pt-6 safe-pb flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6E6E73] text-center sm:text-left">
             <p>
               {EVENT_DETAILS.emailTitle} · {EVENT_DETAILS.dateShort} · {EVENT_DETAILS.venue}
             </p>

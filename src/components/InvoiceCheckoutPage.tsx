@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   EVENT_DETAILS,
+  VALIDATION,
   type PaymentMethod,
   type PublicAppConfig,
   type RegistrationRecord,
@@ -23,6 +24,7 @@ import {
   confirmRegistrationPayment,
   updateEmailDispatchStatus,
 } from '../lib/registrations';
+import { GmailSendModal } from './GmailSendModal';
 
 interface InvoiceCheckoutPageProps {
   user: User | null;
@@ -63,8 +65,8 @@ function buildReceiptHtml(record: RegistrationRecord): string {
       <tr><td style="color:#6E6E73;">Attendee</td><td style="text-align:right;">${esc(record.fullName)}</td></tr>
       <tr><td style="color:#6E6E73;">Phone</td><td style="text-align:right;">+91 ${esc(record.phone)}</td></tr>
       <tr><td style="color:#6E6E73;">Transaction Ref</td><td style="text-align:right;font-family:monospace;">${esc(record.utrReference)}</td></tr>
-      <tr><td style="color:#6E6E73;border-top:1px solid #E5E5EA;padding-top:10px;">Farewell Pass</td><td style="text-align:right;border-top:1px solid #E5E5EA;padding-top:10px;">₹1,299.00</td></tr>
-      <tr><td style="font-weight:700;border-top:1px solid #1D1D1F;padding-top:10px;">Total Paid</td><td style="text-align:right;font-weight:700;border-top:1px solid #1D1D1F;padding-top:10px;">₹1,299.00</td></tr>
+      <tr><td style="color:#6E6E73;border-top:1px solid #E5E5EA;padding-top:10px;">Farewell Pass</td><td style="text-align:right;border-top:1px solid #E5E5EA;padding-top:10px;">₹1.00</td></tr>
+      <tr><td style="font-weight:700;border-top:1px solid #1D1D1F;padding-top:10px;">Total Paid</td><td style="text-align:right;font-weight:700;border-top:1px solid #1D1D1F;padding-top:10px;">₹1.00</td></tr>
     </table>
   </div>
 </body>
@@ -86,13 +88,15 @@ export function InvoiceCheckoutPage({
   const [redirectTriggered, setRedirectTriggered] = useState(false);
   const [emailStatusNote, setEmailStatusNote] = useState('');
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [showGmailModal, setShowGmailModal] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
 
   const upiUri = useMemo(() => {
     const payeeAddress = config.payment.upiId || 'gvsfarewell2027@upi';
     const payeeName = encodeURIComponent(config.payment.payeeName || EVENT_DETAILS.emailTitle);
     const note = encodeURIComponent(`GVS Farewell Pass ${record.invoiceNumber}`);
-    return `upi://pay?pa=${encodeURIComponent(payeeAddress)}&pn=${payeeName}&am=1299.00&cu=INR&tn=${note}`;
+    return `upi://pay?pa=${encodeURIComponent(payeeAddress)}&pn=${payeeName}&am=1.00&cu=INR&tn=${note}`;
   }, [config.payment.payeeName, config.payment.upiId, record.invoiceNumber]);
 
   const isCustomUpiConfigured = Boolean(config.payment.upiId);
@@ -142,7 +146,7 @@ export function InvoiceCheckoutPage({
           uniqueCode: targetRecord.uniqueCode,
           utrReference: targetRecord.utrReference,
           paymentMethod: targetRecord.paymentMethod,
-          amount: 1299,
+          amount: 1,
           taxDeduction: 0,
         }),
       });
@@ -154,17 +158,21 @@ export function InvoiceCheckoutPage({
       };
 
       if (data.delivered) {
-        await updateEmailDispatchStatus(targetRecord.id, 'sent');
+        if (!targetRecord.entryApproved) {
+          await updateEmailDispatchStatus(targetRecord.id, 'sent');
+        }
         onRecordUpdated({ ...targetRecord, emailDispatchStatus: 'sent' });
         setEmailStatusNote(
           `Confirmation email sent to ${targetRecord.email} from ${EVENT_DETAILS.emailTitle}.`
         );
       } else {
-        await updateEmailDispatchStatus(targetRecord.id, 'manual_receipt');
+        if (!targetRecord.entryApproved) {
+          await updateEmailDispatchStatus(targetRecord.id, 'manual_receipt');
+        }
         onRecordUpdated({ ...targetRecord, emailDispatchStatus: 'manual_receipt' });
         setEmailStatusNote(
           data.message ||
-            'Digital pass and invoice receipt are ready below. Download or print your copy anytime.'
+            'Digital pass and invoice receipt are ready below. You can send it via Gmail or download your copy anytime.'
         );
       }
     } catch {
@@ -180,21 +188,34 @@ export function InvoiceCheckoutPage({
     setRedirectTriggered(true);
     setError('');
     const targetUrl = hasGatewayUrl ? config.payment.gatewayUrl : upiUri;
-    const link = document.createElement('a');
-    link.href = targetUrl;
-    if (hasGatewayUrl) {
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
+    try {
+      const link = document.createElement('a');
+      link.href = targetUrl;
+      if (hasGatewayUrl) {
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+      }
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch {
+      setPayTab('qr');
+      setError('Could not open payment app automatically. Please scan the QR code to pay ₹1.');
     }
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+  }
+
+  function handleCopyUpi() {
+    const upi = config.payment.upiId;
+    if (!upi) return;
+    void navigator.clipboard.writeText(upi);
+    setCopiedUpi(true);
+    setTimeout(() => setCopiedUpi(false), 1800);
   }
 
   async function handleConfirmPayment() {
-    const cleanedUtr = utrInput.trim();
-    if (cleanedUtr.length < 6) {
-      setError('Enter your 12-digit UPI UTR or payment gateway transaction reference.');
+    const cleanedUtr = utrInput.trim().slice(0, VALIDATION.utrMax);
+    if (cleanedUtr.length < 4) {
+      setError('Enter your UPI UTR or payment transaction reference (at least 4 characters).');
       return;
     }
 
@@ -213,8 +234,11 @@ export function InvoiceCheckoutPage({
       };
       onRecordUpdated(updated);
       await dispatchConfirmationEmail(updated);
-    } catch {
-      setError('Could not record payment confirmation. Please check your reference and try again.');
+    } catch (err) {
+      console.warn('Payment confirmation error:', err);
+      setError(
+        'Could not save your payment reference right now. Please check your internet connection and try again.'
+      );
     } finally {
       setConfirming(false);
     }
@@ -241,13 +265,13 @@ export function InvoiceCheckoutPage({
 
   if (record.paymentStatus === 'paid') {
     return (
-      <main className="max-w-3xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-20">
-        <div className="print-card clay-card rounded-[28px] overflow-hidden">
+      <main className="max-w-3xl mx-auto safe-px pt-7 sm:pt-14 pb-16 sm:pb-20">
+        <div className="print-card clay-card rounded-[24px] sm:rounded-[28px] overflow-hidden">
           {/* Header Confirmation */}
-          <div className="p-7 sm:p-10 border-b border-black/[0.06] text-center">
+          <div className="p-5 sm:p-10 border-b border-black/[0.06] text-center">
             <div className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700">
               <CheckCircle2 className="w-4 h-4" />
-              <span>Payment Confirmed · ₹1,299.00 Received</span>
+              <span>Payment Confirmed · ₹1.00 Received</span>
             </div>
             <h1 className="mt-3 font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[#1D1D1F]">
               {EVENT_DETAILS.emailTitle}
@@ -258,12 +282,12 @@ export function InvoiceCheckoutPage({
           </div>
 
           {/* 4-Digit Unique Entry Code */}
-          <div className="py-9 px-6 bg-[#FAFAFC] border-b border-black/[0.06] text-center">
+          <div className="py-7 sm:py-9 px-4 sm:px-6 bg-[#FAFAFC] border-b border-black/[0.06] text-center">
             <p className="text-xs font-semibold tracking-wider text-[#6E6E73]">
               UNIQUE 4-DIGIT ENTRY CODE
             </p>
-            <div className="mt-2 flex items-center justify-center gap-4">
-              <span className="font-mono tabular-nums text-5xl sm:text-6xl font-bold tracking-[0.22em] text-[#1D1D1F]">
+            <div className="mt-2 flex items-center justify-center gap-3 sm:gap-4">
+              <span className="font-mono tabular-nums text-4xl sm:text-6xl font-bold tracking-[0.16em] sm:tracking-[0.22em] text-[#1D1D1F]">
                 {record.uniqueCode}
               </span>
               <button
@@ -290,8 +314,8 @@ export function InvoiceCheckoutPage({
           </div>
 
           {/* Event & Invoice Details */}
-          <div className="p-7 sm:p-10 space-y-6">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 text-sm pb-6 border-b border-black/[0.06]">
+          <div className="p-5 sm:p-10 space-y-6">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-5 text-sm pb-6 border-b border-black/[0.06]">
               <div>
                 <p className="text-xs text-[#6E6E73]">Date</p>
                 <p className="mt-1 font-semibold text-[#1D1D1F] tabular-nums">
@@ -341,39 +365,53 @@ export function InvoiceCheckoutPage({
               <div className="pt-4 mt-4 border-t border-black/[0.06] space-y-2">
                 <div className="flex justify-between">
                   <span className="text-[#6E6E73]">Official Farewell Pass</span>
-                  <span className="font-mono tabular-nums text-[#1D1D1F]">₹1,299.00</span>
+                  <span className="font-mono tabular-nums text-[#1D1D1F]">₹1.00</span>
                 </div>
                 <div className="flex justify-between pt-3 border-t border-[#1D1D1F] font-semibold">
                   <span className="text-[#1D1D1F]">Total Amount Paid</span>
-                  <span className="font-mono tabular-nums text-[#1D1D1F]">₹1,299.00</span>
+                  <span className="font-mono tabular-nums text-[#1D1D1F]">₹1.00</span>
                 </div>
               </div>
             </div>
 
             {/* Email Confirmation Notice */}
-            <div className="no-print rounded-2xl bg-[#F5F5F7] px-4 py-3.5 text-xs text-[#515154] flex items-start gap-3">
-              <Mail className="w-4 h-4 text-[#1D1D1F] shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="font-semibold text-[#1D1D1F]">
-                  {record.emailDispatchStatus === 'sent'
-                    ? `Email sent to ${record.email}`
-                    : `Receipt issued for ${record.email}`}
-                </p>
-                <p className="mt-0.5 leading-relaxed">
-                  {emailStatusNote ||
-                    (record.emailDispatchStatus === 'sent'
-                      ? `Check your inbox for "${EVENT_DETAILS.emailTitle}" containing your dress code, venue details, invoice, and 4-digit code.`
-                      : 'Download or print your official confirmation receipt below.')}
-                </p>
+            <div className="no-print rounded-2xl bg-[#F5F5F7] px-4 py-3.5 text-xs text-[#515154] flex flex-col sm:flex-row sm:items-start gap-3">
+              <div className="flex items-start gap-3 flex-1">
+                <Mail className="w-4 h-4 text-[#1D1D1F] shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="font-semibold text-[#1D1D1F]">
+                    {record.emailDispatchStatus === 'sent'
+                      ? `Email sent to ${record.email}`
+                      : `Receipt issued for ${record.email}`}
+                  </p>
+                  <p className="mt-0.5 leading-relaxed">
+                    {emailStatusNote ||
+                      (record.emailDispatchStatus === 'sent'
+                        ? `Check your inbox for "${EVENT_DETAILS.emailTitle}" containing your dress code, venue details, invoice, and 4-digit code.`
+                        : 'Send this confirmation directly through Gmail or download your receipt below.')}
+                  </p>
+                </div>
               </div>
-              <button
-                type="button"
-                disabled={sendingEmail}
-                onClick={() => void dispatchConfirmationEmail(record)}
-                className="text-xs font-semibold text-[#1D1D1F] underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-              >
-                {sendingEmail ? 'Sending…' : 'Resend Email'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2 sm:shrink-0 pl-7 sm:pl-0">
+                <button
+                  type="button"
+                  onClick={() => setShowGmailModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1D1D1F] text-white text-xs font-semibold hover:bg-black/85 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>Send via Gmail</span>
+                </button>
+                {config.emailConfigured && (
+                  <button
+                    type="button"
+                    disabled={sendingEmail}
+                    onClick={() => void dispatchConfirmationEmail(record)}
+                    className="text-xs font-semibold text-[#1D1D1F] underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    {sendingEmail ? 'Sending…' : 'Retry Server'}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="no-print flex flex-wrap items-center justify-between gap-3 pt-2">
@@ -406,24 +444,41 @@ export function InvoiceCheckoutPage({
             </div>
           </div>
         </div>
+
+        {showGmailModal && (
+          <GmailSendModal
+            record={record}
+            user={user}
+            onClose={() => setShowGmailModal(false)}
+            onSent={async (senderEmail) => {
+              if (!record.entryApproved && record.paymentStatus === 'paid') {
+                await updateEmailDispatchStatus(record.id, 'sent');
+              }
+              onRecordUpdated({ ...record, emailDispatchStatus: 'sent' });
+              setEmailStatusNote(
+                `Confirmation email sent to ${record.email}${senderEmail ? ` via Gmail (${senderEmail})` : ' via Gmail'}.`
+              );
+            }}
+          />
+        )}
       </main>
     );
   }
 
   return (
-    <main className="max-w-5xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-20">
-      <div className="mb-8">
+    <main className="max-w-5xl mx-auto safe-px pt-7 sm:pt-14 pb-16 sm:pb-20">
+      <div className="mb-6 sm:mb-8">
         <p className="text-xs font-medium text-[#6E6E73]">
           Step 2 of 2 · Invoice & Checkout
         </p>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
-          Confirm & Pay ₹1,299
+        <h1 className="mt-2 font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
+          Confirm & Pay ₹1
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-start">
         {/* Left: Official Invoice */}
-        <section className="lg:col-span-7 clay-card rounded-[28px] p-6 sm:p-9 space-y-6">
+        <section className="md:col-span-6 lg:col-span-7 clay-card rounded-[24px] sm:rounded-[28px] p-5 sm:p-9 space-y-5 sm:space-y-6">
           <div className="flex items-start justify-between gap-4 pb-5 border-b border-black/[0.06]">
             <div>
               <p className="text-xs font-semibold tracking-wider text-[#6E6E73]">
@@ -475,11 +530,11 @@ export function InvoiceCheckoutPage({
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
               <span className="text-[#515154]">GVS Unofficial Farewell 2027 Entry Pass</span>
-              <span className="font-mono tabular-nums text-[#1D1D1F]">₹1,299.00</span>
+              <span className="font-mono tabular-nums text-[#1D1D1F]">₹1.00</span>
             </div>
             <div className="flex justify-between pt-4 border-t border-[#1D1D1F] text-base font-bold">
               <span className="text-[#1D1D1F]">Total Payable</span>
-              <span className="font-mono tabular-nums text-[#1D1D1F]">₹1,299.00</span>
+              <span className="font-mono tabular-nums text-[#1D1D1F]">₹1.00</span>
             </div>
             <p className="text-xs text-[#6E6E73] pt-1">
               Your unique 4-digit pass code is unlocked immediately upon payment confirmation.
@@ -488,7 +543,7 @@ export function InvoiceCheckoutPage({
         </section>
 
         {/* Right: Payment Gateway Redirect / UPI QR + Confirmation */}
-        <section className="lg:col-span-5 glass-card rounded-[28px] p-6 sm:p-8 space-y-6">
+        <section className="md:col-span-6 lg:col-span-5 glass-card rounded-[24px] sm:rounded-[28px] p-5 sm:p-8 space-y-5 sm:space-y-6">
           <div className="flex p-1 rounded-xl bg-[#F5F5F7] gap-1">
             <button
               type="button"
@@ -499,7 +554,7 @@ export function InvoiceCheckoutPage({
                   : 'text-[#6E6E73] hover:text-[#1D1D1F]'
               }`}
             >
-              Pay ₹1,299
+              Pay ₹1
             </button>
             <button
               type="button"
@@ -519,8 +574,8 @@ export function InvoiceCheckoutPage({
             <div className="space-y-4">
               <p className="text-sm text-[#515154] leading-relaxed">
                 {hasGatewayUrl
-                  ? 'Redirect to the payment gateway to complete your ₹1,299.00 entry pass payment.'
-                  : 'Launch your UPI payment app directly with ₹1,299.00 pre-filled.'}
+                  ? 'Redirect to the payment gateway to complete your ₹1.00 entry pass payment.'
+                  : 'Launch your UPI payment app directly with ₹1.00 pre-filled.'}
               </p>
 
               <button
@@ -528,7 +583,7 @@ export function InvoiceCheckoutPage({
                 onClick={handlePayRedirect}
                 className="clay-btn w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-full text-sm font-semibold cursor-pointer"
               >
-                <span>Pay ₹1,299 Now</span>
+                <span>Pay ₹1 Now</span>
                 <ExternalLink className="w-4 h-4" />
               </button>
 
@@ -542,35 +597,51 @@ export function InvoiceCheckoutPage({
 
               {redirectTriggered && (
                 <p className="text-xs text-emerald-700">
-                  Payment redirect opened. After completing ₹1,299.00 payment, enter your UTR /
+                  Payment redirect opened. After completing ₹1.00 payment, enter your UTR /
                   transaction reference below to unlock your 4-digit code.
                 </p>
               )}
             </div>
           ) : (
             <div className="text-center space-y-4">
-              <div className="inline-block p-4 rounded-2xl bg-white border border-black/[0.08]">
+              <div className="inline-block p-3 sm:p-4 rounded-2xl bg-white border border-black/[0.08]">
                 {qrDataUrl ? (
                   <img
                     src={qrDataUrl}
-                    alt="UPI Payment QR Code for ₹1,299 GVS Unofficial Farewell 2027"
-                    className="w-52 h-52 object-contain mx-auto"
+                    alt="UPI Payment QR Code for ₹1 GVS Unofficial Farewell 2027"
+                    className="w-44 h-44 sm:w-52 sm:h-52 object-contain mx-auto"
                   />
                 ) : (
-                  <div className="w-52 h-52 flex items-center justify-center text-xs text-[#6E6E73]">
+                  <div className="w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center text-xs text-[#6E6E73]">
                     Generating QR…
                   </div>
                 )}
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-[#1D1D1F] font-mono tabular-nums">
-                  ₹1,299.00
+                  ₹1.00
                 </p>
                 <p className="text-xs text-[#6E6E73]">
                   Scan with any UPI app · Payee: {config.payment.payeeName || EVENT_DETAILS.emailTitle}
                 </p>
                 {config.payment.upiId && (
-                  <p className="text-xs font-mono text-[#515154]">{config.payment.upiId}</p>
+                  <div className="inline-flex items-center justify-center gap-2 pt-0.5">
+                    <p className="text-xs font-mono text-[#515154] break-all">
+                      {config.payment.upiId}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleCopyUpi}
+                      aria-label="Copy UPI ID"
+                      className="p-1 rounded-md hover:bg-black/[0.06] text-[#515154] transition-colors cursor-pointer shrink-0"
+                    >
+                      {copiedUpi ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-700" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -590,7 +661,7 @@ export function InvoiceCheckoutPage({
                 setError('');
               }}
               placeholder="e.g., 432198765432"
-              className="w-full px-4 py-3 rounded-xl bg-[#F5F5F7] border border-transparent text-sm font-mono tabular-nums text-[#1D1D1F] placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors"
+              className="w-full px-4 py-3 rounded-xl bg-[#F5F5F7] border border-transparent text-base sm:text-sm font-mono tabular-nums text-[#1D1D1F] placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors"
             />
             {error && <p className="text-xs text-red-600">{error}</p>}
 

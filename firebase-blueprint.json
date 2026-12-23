@@ -66,7 +66,7 @@
         },
         "amount": {
           "type": "number",
-          "description": "Exact pass amount in INR (1299)."
+          "description": "Exact pass amount in INR (1)."
         },
         "taxDeduction": {
           "type": "number",

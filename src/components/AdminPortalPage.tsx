@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
+  Mail,
   Search,
 } from 'lucide-react';
 import {
@@ -17,7 +18,9 @@ import {
   confirmRegistrationPayment,
   formatTimestamp,
   lookupRegistrationByCode,
+  updateEmailDispatchStatus,
 } from '../lib/registrations';
+import { GmailSendModal } from './GmailSendModal';
 
 interface AdminPortalPageProps {
   user: User | null;
@@ -43,6 +46,7 @@ export function AdminPortalPage({
 
   const [adminUtr, setAdminUtr] = useState('');
   const [confirmingPayment, setConfirmingPayment] = useState(false);
+  const [showGmailModal, setShowGmailModal] = useState(false);
 
   async function handleLookup(e: FormEvent) {
     e.preventDefault();
@@ -137,7 +141,7 @@ export function AdminPortalPage({
   }
 
   return (
-    <main className="max-w-2xl mx-auto px-5 sm:px-8 pt-12 sm:pt-16 pb-24 space-y-6">
+    <main className="max-w-2xl mx-auto safe-px pt-8 sm:pt-16 pb-20 space-y-6">
       <div>
         <button
           type="button"
@@ -150,12 +154,12 @@ export function AdminPortalPage({
         <p className="text-xs font-medium text-[#6E6E73]">
           {EVENT_DETAILS.emailTitle} · {EVENT_DETAILS.dateShort}
         </p>
-        <h1 className="mt-1 font-display text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
+        <h1 className="mt-1 font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#1D1D1F]">
           Admin Entry Portal
         </h1>
       </div>
 
-      <section className="clay-card rounded-[28px] p-6 sm:p-9 space-y-6">
+      <section className="clay-card rounded-[24px] sm:rounded-[28px] p-5 sm:p-9 space-y-6">
         <form onSubmit={handleLookup} className="space-y-4">
           <label
             htmlFor="adminCodeInput"
@@ -185,7 +189,7 @@ export function AdminPortalPage({
             <button
               type="submit"
               disabled={lookupLoading}
-              className="clay-btn px-7 py-4 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2"
+              className="clay-btn w-full sm:w-auto px-7 py-4 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2"
             >
               {lookupLoading ? (
                 <>
@@ -216,15 +220,27 @@ export function AdminPortalPage({
                   {selected.fullName}
                 </h2>
               </div>
-              <p
-                className={`text-xs font-semibold ${
-                  selected.paymentStatus === 'paid' ? 'text-emerald-700' : 'text-amber-700'
-                }`}
-              >
-                {selected.paymentStatus === 'paid'
-                  ? 'Paid · ₹1,299'
-                  : 'Payment Pending'}
-              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <p
+                  className={`text-xs font-semibold ${
+                    selected.paymentStatus === 'paid' ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
+                >
+                  {selected.paymentStatus === 'paid'
+                    ? 'Paid · ₹1'
+                    : 'Payment Pending'}
+                </p>
+                {selected.paymentStatus === 'paid' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowGmailModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-black/[0.12] text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Send via Gmail</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm bg-[#F5F5F7] rounded-2xl p-5">
@@ -255,7 +271,7 @@ export function AdminPortalPage({
             {selected.paymentStatus === 'pending' && !selected.entryApproved && (
               <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-3">
                 <p className="text-xs font-semibold text-amber-900">
-                  Confirm ₹1,299 received before approving entry
+                  Confirm ₹1 received before approving entry
                 </p>
                 <div className="flex flex-col sm:flex-row gap-3">
                   <input
@@ -263,7 +279,7 @@ export function AdminPortalPage({
                     value={adminUtr}
                     onChange={(e) => setAdminUtr(e.target.value)}
                     placeholder="Verified UTR or Receipt Ref"
-                    className="flex-1 px-4 py-2.5 rounded-xl bg-white border border-amber-300 text-sm font-mono text-[#1D1D1F] focus:outline-none focus:border-[#1D1D1F]"
+                    className="flex-1 px-4 py-2.5 rounded-xl bg-white border border-amber-300 text-base sm:text-sm font-mono text-[#1D1D1F] focus:outline-none focus:border-[#1D1D1F]"
                   />
                   <button
                     type="button"
@@ -362,6 +378,23 @@ export function AdminPortalPage({
           </div>
         )}
       </section>
+
+      {showGmailModal && selected && (
+        <GmailSendModal
+          record={selected}
+          user={user}
+          onClose={() => setShowGmailModal(false)}
+          onSent={async (senderEmail) => {
+            if (!selected.entryApproved && selected.paymentStatus === 'paid') {
+              await updateEmailDispatchStatus(selected.id, 'sent');
+            }
+            setSelected({ ...selected, emailDispatchStatus: 'sent' });
+            setActionSuccess(
+              `Pass confirmation sent to ${selected.email}${senderEmail ? ` via Gmail (${senderEmail})` : ' via Gmail'}.`
+            );
+          }}
+        />
+      )}
     </main>
   );
 }

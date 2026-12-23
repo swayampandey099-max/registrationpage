@@ -92,7 +92,7 @@ service cloud.firestore {
         && data.invoiceNumber.size() == 13
         && data.invoiceNumber.matches('^GVS-2027-[0-9]{4}$')
         && data.amount is number
-        && data.amount == 1299
+        && (data.amount == 1 || data.amount == 1299)
         && data.taxDeduction is number
         && data.taxDeduction == 0
         && isValidCode(data.uniqueCode)

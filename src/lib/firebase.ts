@@ -6,7 +6,10 @@ import firebaseConfig from '../../firebase-applet-config.json';
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+export const GMAIL_SCOPES = ['https://www.googleapis.com/auth/gmail.send'] as const;
+
 export const googleProvider = new GoogleAuthProvider();
+GMAIL_SCOPES.forEach((scope) => googleProvider.addScope(scope));
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {

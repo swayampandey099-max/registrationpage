@@ -22,7 +22,7 @@ const EVENT_INFO = {
   timeDisplay: '6:00 PM – 11:00 PM',
   venue: 'Vijay Vilas, Rewa',
   dressCode: 'Formal Black & Gold',
-  passAmountInr: 1299,
+  passAmountInr: 1,
   taxDeductionInr: 0,
 } as const;
 
@@ -49,21 +49,55 @@ function getSafeGatewayUrl(raw: string | undefined): string {
   if (!raw || !raw.trim()) return '';
   try {
     const parsed = new URL(raw.trim());
-    if (parsed.protocol === 'https:') {
-      return parsed.toString();
+    if (parsed.protocol !== 'https:') {
+      return '';
     }
-    return '';
+    const hostname = parsed.hostname.toLowerCase();
+    const pathname = parsed.pathname.replace(/\/+$/, '');
+    const lowerPath = pathname.toLowerCase();
+    // Reject raw API base endpoints and JS SDK files that aren't clickable checkout pages.
+    if (hostname === 'api.razorpay.com' && (pathname === '' || pathname === '/v1')) {
+      return '';
+    }
+    if (lowerPath.endsWith('.js')) {
+      return '';
+    }
+    return parsed.toString();
   } catch {
     return '';
   }
 }
 
+function cleanEnvValue(raw: string | undefined): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+function getSmtpConfig() {
+  const host = cleanEnvValue(process.env.SMTP_HOST);
+  const rawPort = Number(cleanEnvValue(process.env.SMTP_PORT) || 587);
+  const port = Number.isFinite(rawPort) && rawPort > 0 ? rawPort : 587;
+  const user = cleanEnvValue(process.env.SMTP_USER);
+  const rawPass = cleanEnvValue(process.env.SMTP_PASS);
+  const isGmail = host.toLowerCase().includes('gmail.com');
+  // Google displays 16-character App Passwords with spaces; strip whitespace for Gmail SMTP auth.
+  const pass = isGmail ? rawPass.replace(/\s+/g, '') : rawPass;
+  const fromName = (cleanEnvValue(process.env.SMTP_FROM_NAME) || EVENT_INFO.title).replace(/["\r\n]/g, '');
+  const fromEmail = cleanEnvValue(process.env.SMTP_FROM_EMAIL) || user;
+
+  return { host, port, user, pass, fromName, fromEmail, isGmail };
+}
+
 function isSmtpConfigured(): boolean {
-  return Boolean(
-    process.env.SMTP_HOST?.trim() &&
-      process.env.SMTP_USER?.trim() &&
-      process.env.SMTP_PASS?.trim()
-  );
+  const cfg = getSmtpConfig();
+  return Boolean(cfg.host && cfg.user && cfg.pass);
 }
 
 interface EmailRequestPayload {
@@ -99,7 +133,7 @@ function validateEmailPayload(body: unknown): EmailRequestPayload | null {
   if (!/^[0-9]{4}$/.test(uniqueCode)) return null;
   if (utrReference.length < 4 || utrReference.length > 48) return null;
   if (!['upi_qr', 'upi_redirect', 'gateway'].includes(paymentMethod)) return null;
-  if (amount !== 1299 || taxDeduction !== 0) return null;
+  if (amount !== 1 || taxDeduction !== 0) return null;
 
   return {
     fullName,
@@ -192,11 +226,11 @@ function buildConfirmationEmailHtml(data: EmailRequestPayload): string {
             </tr>
             <tr>
               <td style="color:#6E6E73;border-top:1px solid #F0F0F2;padding-top:10px;">Official Farewell Pass</td>
-              <td style="color:#1D1D1F;text-align:right;border-top:1px solid #F0F0F2;padding-top:10px;">₹1,299.00</td>
+              <td style="color:#1D1D1F;text-align:right;border-top:1px solid #F0F0F2;padding-top:10px;">₹1.00</td>
             </tr>
             <tr>
               <td style="color:#1D1D1F;font-weight:700;border-top:1px solid #1D1D1F;padding-top:10px;">Total Paid</td>
-              <td style="color:#1D1D1F;font-weight:700;text-align:right;border-top:1px solid #1D1D1F;padding-top:10px;">₹1,299.00</td>
+              <td style="color:#1D1D1F;font-weight:700;text-align:right;border-top:1px solid #1D1D1F;padding-top:10px;">₹1.00</td>
             </tr>
           </table>
         </td>
@@ -226,8 +260,8 @@ function buildConfirmationEmailText(data: EmailRequestPayload): string {
     `Attendee: ${data.fullName}`,
     `Phone: +91 ${data.phone}`,
     `Transaction Reference: ${data.utrReference}`,
-    'Official Farewell Pass: INR 1,299.00',
-    'Total Paid: INR 1,299.00',
+    'Official Farewell Pass: INR 1.00',
+    'Total Paid: INR 1.00',
     '',
     'Please carry this 4-digit code to the venue gate. Once approved at entry, it is permanently locked.',
   ].join('\n');
@@ -322,22 +356,21 @@ function checkEmailRateLimit(ip: string): boolean {
     }
 
     try {
-      const port = Number(process.env.SMTP_PORT || 587);
-      const fromName = (process.env.SMTP_FROM_NAME || EVENT_INFO.title).replace(/["\r\n]/g, '');
-      const fromEmail = (process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER || '').trim();
+      const smtp = getSmtpConfig();
 
       const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST?.trim(),
-        port,
-        secure: port === 465,
+        host: smtp.host,
+        port: smtp.port,
+        secure: smtp.port === 465,
+        requireTLS: smtp.port === 587,
         auth: {
-          user: process.env.SMTP_USER?.trim(),
-          pass: process.env.SMTP_PASS?.trim(),
+          user: smtp.user,
+          pass: smtp.pass,
         },
       });
 
       await transporter.sendMail({
-        from: `"${fromName}" <${fromEmail}>`,
+        from: `"${smtp.fromName}" <${smtp.fromEmail}>`,
         to: payload.email,
         subject: `${EVENT_INFO.title} — Pass Confirmed (${payload.uniqueCode})`,
         text: buildConfirmationEmailText(payload),
@@ -346,11 +379,24 @@ function checkEmailRateLimit(ip: string): boolean {
 
       res.json({ delivered: true, reason: 'SENT' });
     } catch (error) {
-      console.error('Email dispatch error:', error);
-      res.status(502).json({
+      const smtpErr = error as { code?: string; responseCode?: number; message?: string };
+      const messageText = String(smtpErr?.message || '');
+      const isAuthError =
+        smtpErr?.code === 'EAUTH' ||
+        smtpErr?.responseCode === 535 ||
+        messageText.includes('535-5.7.8') ||
+        messageText.toLowerCase().includes('username and password not accepted');
+
+      console.warn(
+        `Email dispatch skipped (${isAuthError ? 'SMTP_AUTH_FAILED' : smtpErr?.code || 'SMTP_ERROR'})`
+      );
+
+      res.status(200).json({
         delivered: false,
-        reason: 'SMTP_ERROR',
-        message: 'Could not send email via the configured mail server. Your digital pass is safely saved below.',
+        reason: isAuthError ? 'SMTP_AUTH_FAILED' : 'SMTP_ERROR',
+        message: isAuthError
+          ? 'Email login was rejected by the mail server. For Gmail, enable 2-Step Verification and set SMTP_PASS to a 16-character Google App Password (not your regular password). Your pass is safely saved below.'
+          : 'Could not send email via the configured mail server. Your digital pass is safely saved below.',
       });
     }
   });

@@ -119,20 +119,20 @@ export function RegistrationPage({
   }
 
   return (
-    <main className="max-w-4xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-20">
-      <div className="text-center max-w-2xl mx-auto mb-10">
+    <main className="max-w-4xl mx-auto safe-px pt-7 sm:pt-14 pb-16 sm:pb-20">
+      <div className="text-center max-w-2xl mx-auto mb-7 sm:mb-10">
         <p className="text-xs font-medium text-[#6E6E73]">
           {EVENT_DETAILS.emailTitle} · {EVENT_DETAILS.dateShort} · {EVENT_DETAILS.venue}
         </p>
-        <h1 className="mt-3 font-heading text-[clamp(2rem,4.2vw,3.4rem)] font-semibold tracking-[0.02em] leading-[1.1] text-[#1D1D1F] text-balance">
+        <h1 className="mt-2.5 sm:mt-3 font-heading text-[clamp(1.85rem,4.5vw,3.4rem)] font-semibold tracking-[0.02em] leading-[1.1] text-[#1D1D1F] text-balance">
           {EVENT_DETAILS.heading}
         </h1>
-        <p className="mt-3 text-sm sm:text-base text-[#515154]">
-          Enter your official details to generate your ₹1,299 invoice.
+        <p className="mt-2.5 sm:mt-3 text-sm sm:text-base text-[#515154]">
+          Enter your official details to generate your ₹1 invoice.
         </p>
       </div>
 
-      <div className="clay-card rounded-[28px] p-6 sm:p-10">
+      <div className="clay-card rounded-[24px] sm:rounded-[28px] p-5 sm:p-10">
         <form onSubmit={handleSubmit} noValidate className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             {/* Full Official Name */}
@@ -150,7 +150,7 @@ export function RegistrationPage({
                 value={form.fullName}
                 onChange={(e) => updateField('fullName', e.target.value)}
                 placeholder="Enter your full name as on records"
-                className={`w-full px-4 py-3 rounded-xl bg-[#F5F5F7] border text-sm text-[#1D1D1F] placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors ${
+                className={`w-full px-4 py-3 rounded-xl bg-[#F5F5F7] border text-base sm:text-sm text-[#1D1D1F] placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors ${
                   errors.fullName ? 'border-red-600' : 'border-transparent'
                 }`}
               />
@@ -171,7 +171,7 @@ export function RegistrationPage({
                 value={form.email}
                 onChange={(e) => updateField('email', e.target.value)}
                 placeholder="you@example.com"
-                className={`w-full px-4 py-3 rounded-xl bg-[#F5F5F7] border text-sm text-[#1D1D1F] placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors ${
+                className={`w-full px-4 py-3 rounded-xl bg-[#F5F5F7] border text-base sm:text-sm text-[#1D1D1F] placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors ${
                   errors.email ? 'border-red-600' : 'border-transparent'
                 }`}
               />
@@ -198,7 +198,7 @@ export function RegistrationPage({
                     updateField('phone', e.target.value.replace(/\D/g, '').slice(0, 10))
                   }
                   placeholder="9876543210"
-                  className={`w-full pl-12 pr-4 py-3 rounded-xl bg-[#F5F5F7] border text-sm text-[#1D1D1F] tabular-nums placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors ${
+                  className={`w-full pl-12 pr-4 py-3 rounded-xl bg-[#F5F5F7] border text-base sm:text-sm text-[#1D1D1F] tabular-nums placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors ${
                     errors.phone ? 'border-red-600' : 'border-transparent'
                   }`}
                 />
@@ -220,7 +220,7 @@ export function RegistrationPage({
                 value={form.emergencyContactName}
                 onChange={(e) => updateField('emergencyContactName', e.target.value)}
                 placeholder="Parent or guardian name"
-                className={`w-full px-4 py-3 rounded-xl bg-[#F5F5F7] border text-sm text-[#1D1D1F] placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors ${
+                className={`w-full px-4 py-3 rounded-xl bg-[#F5F5F7] border text-base sm:text-sm text-[#1D1D1F] placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors ${
                   errors.emergencyContactName ? 'border-red-600' : 'border-transparent'
                 }`}
               />
@@ -254,7 +254,7 @@ export function RegistrationPage({
                     )
                   }
                   placeholder="9876543210"
-                  className={`w-full pl-12 pr-4 py-3 rounded-xl bg-[#F5F5F7] border text-sm text-[#1D1D1F] tabular-nums placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors ${
+                  className={`w-full pl-12 pr-4 py-3 rounded-xl bg-[#F5F5F7] border text-base sm:text-sm text-[#1D1D1F] tabular-nums placeholder:text-[#86868B] focus:outline-none focus:bg-white focus:border-[#1D1D1F] transition-colors ${
                     errors.emergencyContactPhone ? 'border-red-600' : 'border-transparent'
                   }`}
                 />
@@ -273,7 +273,7 @@ export function RegistrationPage({
 
           <div className="pt-6 border-t border-black/[0.06] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="text-sm text-[#515154]">
-              <span className="font-semibold text-[#1D1D1F] font-mono tabular-nums">₹1,299.00</span>
+              <span className="font-semibold text-[#1D1D1F] font-mono tabular-nums">₹1.00</span>
               <span className="mx-2 text-[#86868B]">·</span>
               <span>Entry Pass</span>
             </div>
@@ -281,7 +281,7 @@ export function RegistrationPage({
             <button
               type="submit"
               disabled={submitting}
-              className="clay-btn inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+              className="clay-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
             >
               {submitting ? (
                 <>
